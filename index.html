@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nieuws Omroep West</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; background: #10151c; color: #fff; font-family: system-ui, "Segoe UI", Arial, sans-serif; overflow: hidden; }
+  header, footer { display: flex; justify-content: space-between; padding: 2vh 3vw; font-size: clamp(16px, 2.6vh, 40px); color: #c3ccd8; }
+  header strong { color: #fff; }
+  main { flex: 1; min-height: 0; display: flex; gap: 3vw; padding: 0 3vw; align-items: center; }
+  #foto { width: 48%; height: 100%; object-fit: cover; border-radius: 12px; }
+  #foto[hidden] { display: none; }
+  #tekst { flex: 1; min-width: 0; }
+  h1 { font-size: clamp(26px, 6vh, 90px); line-height: 1.15; margin-bottom: 3vh; }
+  p { font-size: clamp(18px, 3.4vh, 52px); line-height: 1.4; color: #dbe1e9; }
+  @media (orientation: portrait) {
+    main { flex-direction: column; align-items: stretch; }
+    #foto { width: 100%; height: 45%; }
+    h1 { font-size: clamp(24px, 4vh, 72px); }
+    p { font-size: clamp(17px, 2.4vh, 42px); }
+  }
+</style>
+</head>
+<body>
+<header><strong>Omroep West</strong><span id="klok"></span></header>
+<main>
+  <img id="foto" alt="" hidden>
+  <div id="tekst"><h1 id="titel">Nieuws wordt geladen</h1><p id="intro"></p></div>
+</main>
+<footer><span id="teller"></span><span id="bijgewerkt"></span></footer>
+<script>
+const SECONDEN_PER_BERICHT = 12;
+const MINUTEN_TUSSEN_VERVERSEN = 5;
+const el = id => document.getElementById(id);
+const tijd = d => d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+let berichten = [], nummer = 0;
+
+el('foto').addEventListener('error', () => { el('foto').hidden = true; });
+
+function toon() {
+  if (!berichten.length) return;
+  nummer %= berichten.length;
+  const b = berichten[nummer];
+  el('titel').textContent = b.title;
+  el('intro').textContent = b.description;
+  el('foto').hidden = !b.image;
+  if (b.image) el('foto').src = b.image;
+  el('teller').textContent = `${nummer + 1} van ${berichten.length}`;
+}
+
+async function laad() {
+  try {
+    const r = await fetch('news.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    const eerste = !berichten.length;
+    berichten = data.items;
+    el('bijgewerkt').textContent = 'Bijgewerkt om ' + tijd(new Date(data.updated));
+    if (eerste) toon();
+  } catch (fout) {
+    console.error(fout);
+    if (!berichten.length) el('titel').textContent = 'Het nieuws kan nu niet worden geladen';
+  }
+}
+
+function klok() { el('klok').textContent = tijd(new Date()); }
+
+klok(); laad();
+setInterval(klok, 1000);
+setInterval(() => { nummer++; toon(); }, SECONDEN_PER_BERICHT * 1000);
+setInterval(laad, MINUTEN_TUSSEN_VERVERSEN * 60000);
+</script>
+</body>
+</html>
